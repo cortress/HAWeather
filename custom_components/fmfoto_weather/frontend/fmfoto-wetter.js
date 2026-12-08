@@ -528,6 +528,8 @@
       this.attachShadow({ mode: 'open' });
       // Sofort als Block anzeigen, sonst hat die Karte keine Breite und zeichnet nie
       this.shadowRoot.innerHTML = '<style>' + CSS + '</style>';
+      // HA lässt ausgeblendete Karten sonst nicht in der Seite, dann kämen Föhn und Schnee nie wieder
+      this.connectedWhileHidden = true;
       this.charts = {}; this.flags = {}; this.open = null; this.w = 0;
       this.shadowRoot.addEventListener('click', (e) => this.click(e));
       const move = (e) => this.measure(e);
