@@ -192,7 +192,8 @@ SENSORS = [
 
 async def async_setup_entry(hass: HomeAssistant, entry: FmfotoConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities(FmfotoSensorEntity(entry.runtime_data, d) for d in SENSORS)
+    async_add_entities(FmfotoSensorEntity(entry.runtime_data, d) for d in SENSORS
+                       if entry.runtime_data.region or not d.key.startswith("foehn"))
 
 
 class FmfotoSensorEntity(FmfotoEntity, SensorEntity):

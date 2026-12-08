@@ -156,14 +156,14 @@ def _point(name, latitude, longitude):
 
 FOEHN_REGIONS = [
     SimpleNamespace(id="east", south=_point("Bozen", 46.50, 11.35), north=_point("Innsbruck", 47.26, 11.39),
-                    divide=47.0, latitudes=(46.2, 48.3), longitudes=(10.0, 13.8)),
+                    divide=47.0, latitudes=(46.0, 47.9), longitudes=(10.0, 13.8)),
     SimpleNamespace(id="west", south=_point("Lugano", 46.00, 8.96), north=_point("Zürich", 47.38, 8.54),
-                    divide=46.56, latitudes=(45.7, 48.0), longitudes=(6.8, 10.0)),
+                    divide=46.56, latitudes=(45.7, 47.7), longitudes=(6.8, 10.0)),
 ]
 
 
 def foehn_region(latitude: float, longitude: float):
-    """Region für einen Ort, None außerhalb der Alpen."""
+    """Region für einen Ort, None außerhalb des Föhngebiets (Alpen und Alpenrand)."""
     return next((r for r in FOEHN_REGIONS if r.latitudes[0] <= latitude <= r.latitudes[1]
                  and r.longitudes[0] <= longitude <= r.longitudes[1]), None)
 

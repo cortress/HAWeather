@@ -4,9 +4,42 @@
       "user": {
         "title": "FMFOTO Weather",
         "description": "Für welchen Ort soll das Wetter gelten?",
-        "data": { "name": "Name", "location": "Ort" }
+        "data": {
+          "name": "Name",
+          "location": "Ort",
+          "temperature_sensor": "Eigener Außenfühler",
+          "temperature_sensor_name": "Name des Fühlers in der Karte"
+        },
+        "data_description": {
+          "temperature_sensor": "Leer lassen für den Wert des Wettermodells. Meldet der Fühler 3 Stunden nichts, gilt ebenfalls das Modell."
+        }
+      },
+      "reconfigure": {
+        "title": "FMFOTO Weather",
+        "description": "Ort oder Namen ändern.",
+        "data": {
+          "name": "Name",
+          "location": "Ort"
+        }
       }
     },
-    "abort": { "already_configured": "Dieser Ort ist schon eingerichtet." }
+    "abort": {
+      "already_configured": "Dieser Ort ist schon eingerichtet.",
+      "reconfigure_successful": "Gespeichert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Außentemperatur",
+        "data": {
+          "temperature_sensor": "Eigener Außenfühler",
+          "temperature_sensor_name": "Name des Fühlers in der Karte"
+        },
+        "data_description": {
+          "temperature_sensor": "Leer lassen für den Wert des Wettermodells. Meldet der Fühler 3 Stunden nichts, gilt ebenfalls das Modell."
+        }
+      }
+    }
   }
 }

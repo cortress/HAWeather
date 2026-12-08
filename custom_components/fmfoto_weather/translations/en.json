@@ -4,9 +4,42 @@
       "user": {
         "title": "FMFOTO Weather",
         "description": "Which place should the weather be for?",
-        "data": { "name": "Name", "location": "Location" }
+        "data": {
+          "name": "Name",
+          "location": "Location",
+          "temperature_sensor": "Own outdoor sensor",
+          "temperature_sensor_name": "Sensor name on the card"
+        },
+        "data_description": {
+          "temperature_sensor": "Leave empty to use the weather model. The model also takes over when the sensor is silent for 3 hours."
+        }
+      },
+      "reconfigure": {
+        "title": "FMFOTO Weather",
+        "description": "Change the place or name.",
+        "data": {
+          "name": "Name",
+          "location": "Location"
+        }
       }
     },
-    "abort": { "already_configured": "This place is already set up." }
+    "abort": {
+      "already_configured": "This place is already set up.",
+      "reconfigure_successful": "Saved."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Outdoor temperature",
+        "data": {
+          "temperature_sensor": "Own outdoor sensor",
+          "temperature_sensor_name": "Sensor name on the card"
+        },
+        "data_description": {
+          "temperature_sensor": "Leave empty to use the weather model. The model also takes over when the sensor is silent for 3 hours."
+        }
+      }
+    }
   }
 }

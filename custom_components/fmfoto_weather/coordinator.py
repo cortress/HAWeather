@@ -15,7 +15,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, MAX_AGE, SIDE_INTERVAL, UPDATE_INTERVAL, signal
+from .const import CONF_SENSOR, CONF_SENSOR_NAME, DOMAIN, MAX_AGE, SIDE_INTERVAL, UPDATE_INTERVAL, signal
 from .engine import models, report, scoring
 
 _LOGGER = logging.getLogger(__name__)
@@ -33,7 +33,7 @@ class FmfotoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.latitude: float = entry.data[CONF_LATITUDE]
         self.longitude: float = entry.data[CONF_LONGITUDE]
         self._session = async_get_clientsession(hass)
-        self._region = scoring.foehn_region(self.latitude, self.longitude)
+        self.region = scoring.foehn_region(self.latitude, self.longitude)
         self._forecast = None
         self._side: dict[str, Any] = {}
         self._side_time: dict[str, float] = {}
@@ -69,14 +69,17 @@ class FmfotoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._load_side("air", models.parse_air, models.AIR_URL, models.air_params(self.latitude, self.longitude)),
             self._load_side("kp", models.parse_kp, models.KP_URL),
         ]
-        if self._region:
-            jobs.append(self._load_side("foehn", models.parse_foehn, models.FORECAST_URL, models.foehn_params(self._region)))
+        if self.region:
+            jobs.append(self._load_side("foehn", models.parse_foehn, models.FORECAST_URL, models.foehn_params(self.region)))
         await asyncio.gather(*jobs)
         data = await self.hass.async_add_executor_job(self._build)
         async_dispatcher_send(self.hass, signal(self.config_entry.entry_id), data)
         return data
 
     def _build(self) -> dict[str, Any]:
-        return report.build(
+        data = report.build(
             self._forecast, self.latitude, self.longitude, time.time(), kp=self._side.get("kp"),
-            air=self._side.get("air"), foehn=self._side.get("foehn"), region=self._region, name=self.config_entry.title)
+            air=self._side.get("air"), foehn=self._side.get("foehn"), region=self.region, name=self.config_entry.title)
+        options = self.config_entry.options
+        data["outdoor"] = {"entity": options[CONF_SENSOR], "name": options.get(CONF_SENSOR_NAME)} if options.get(CONF_SENSOR) else None
+        return data

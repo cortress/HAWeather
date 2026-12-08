@@ -51,7 +51,8 @@ BINARY = [
 
 async def async_setup_entry(hass: HomeAssistant, entry: FmfotoConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities(FmfotoBinaryEntity(entry.runtime_data, d) for d in BINARY)
+    async_add_entities(FmfotoBinaryEntity(entry.runtime_data, d) for d in BINARY
+                       if entry.runtime_data.region or not d.key.startswith("foehn"))
 
 
 class FmfotoBinaryEntity(FmfotoEntity, BinarySensorEntity):

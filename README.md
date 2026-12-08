@@ -10,6 +10,12 @@ Das Wetter der iOS-App FMFOTO Weather als Integration: Wetter, Grünland, Föhn,
 
 Die Karten lädt die Integration selbst, eine Ressource ist nicht nötig. Nach dem ersten Start die Seite einmal neu laden.
 
+## Ort und Außenfühler
+
+- **Ort:** beim Einrichten auf der Karte wählen. Später ändern über ⋮ → **Neu konfigurieren**. Für weitere Orte die Integration noch einmal hinzufügen.
+- **Außenfühler:** über **Konfigurieren** einen eigenen Temperatursensor wählen. Er gilt für die Wetter-Entität und die Karten „Übersicht“ und „Jetzt“. Meldet er 3 Stunden nichts, gilt das Wettermodell.
+- **Föhn** gibt es nur für Orte in den Alpen und am Alpenrand.
+
 ## Entitäten
 
 - `weather.…` mit Tages- und Stundenvorhersage
@@ -22,6 +28,7 @@ Neue Werte kommen alle 15 Minuten.
 
 | Karte | Inhalt |
 | --- | --- |
+| `custom:fmfoto-wetter-uebersicht` | Uhr, Wetter jetzt und 3 Tage |
 | `custom:fmfoto-wetter-jetzt` | Jetzt |
 | `custom:fmfoto-wetter-regen` | Nächste 2 Stunden |
 | `custom:fmfoto-wetter-stunden` | Stündlich |
@@ -39,7 +46,7 @@ Neue Werte kommen alle 15 Minuten.
 | `custom:fmfoto-wetter-tau` | Tau & Beschlag |
 | `custom:fmfoto-wetter-schnee` | Frisch verschneit (nur sichtbar bei Neuschnee) |
 
-Bei mehreren Orten wählt `entry_id` den Ort. Diagramme: mit Finger oder Maus darüberziehen zum Ablesen.
+Den Ort und einen anderen Außenfühler wählst du im Karten-Editor. Diagramme: mit Finger oder Maus darüberziehen zum Ablesen.
 
 ## Datenquellen
 

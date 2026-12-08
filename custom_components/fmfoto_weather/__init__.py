@@ -7,7 +7,7 @@ from homeassistant.components import frontend
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
@@ -33,8 +33,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: FmfotoConfigEntry) -> bo
     coordinator = FmfotoCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    if coordinator.region is None:
+        # Nach einem Ortswechsel aus den Alpen hinaus bleiben sonst tote Föhn-Entitäten stehen
+        registry = er.async_get(hass)
+        for item in er.async_entries_for_config_entry(registry, entry.entry_id):
+            if item.unique_id.startswith(f"{entry.entry_id}_foehn"):
+                registry.async_remove(item.entity_id)
+    entry.async_on_unload(entry.add_update_listener(_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def _reload(hass: HomeAssistant, entry: FmfotoConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: FmfotoConfigEntry) -> bool:

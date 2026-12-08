@@ -126,11 +126,11 @@
   const CARDS = {
     jetzt: {
       name: 'Jetzt', icon: 'mdi:weather-partly-cloudy', size: 4,
-      render(r) {
-        const c = r.current, stale = r.now - r.fetched > 3600;
-        return '<div class="hero"><div class="heroicon">' + weather(c.cond, c.day) + '</div><div><div class="big">' + deg(c.temp) + '</div><div class="what">' + c.title +
+      render(r, card) {
+        const c = r.current, own = outdoor(card, r), stale = r.now - r.fetched > 3600;
+        return '<div class="hero"><div class="heroicon">' + weather(c.cond, c.day) + '</div><div><div class="big">' + deg(own ? own.v : c.temp) + '</div><div class="what">' + c.title +
           '</div></div><div class="herotext"><span>' + icon('mdi:arrow-up') + deg(c.high) + '</span><span>' + icon('mdi:arrow-down') + deg(c.low) + '</span><span>gefühlt ' + deg(c.feels) + '</span>' +
-          (c.chill != null ? '<span>Windchill ' + deg(c.chill) + '</span>' : '') + '</div></div><div class="tiles six">' +
+          (own ? '<span>' + esc(own.name) + ' · Modell ' + deg(c.temp) + '</span>' : '') + (c.chill != null ? '<span>Windchill ' + deg(c.chill) + '</span>' : '') + '</div></div><div class="tiles six">' +
           tile('mdi:weather-windy', ms(c.wind) + ' ' + compass(c.dir), 'Böen ' + ms(c.gust)) + tile('mdi:thermometer-water', deg(c.dew), 'Taupunkt') +
           tile('mdi:water-percent', pct(c.hum), 'Feuchte') + tile('mdi:cloud', pct(c.cl), 'Wolken') +
           (c.hpa != null ? tile('mdi:gauge', f0(c.hpa) + ' hPa', 'Luftdruck') : '') + (c.vis != null ? tile('mdi:eye', dist(c.vis), 'Sicht') : '') + '</div>' +
@@ -538,12 +538,15 @@
       ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => this.addEventListener(n, (e) => { if (e.pointerType !== 'mouse' || n === 'pointerleave') this.release(); }));
     }
 
-    setConfig(config) { this.config = config || {}; }
+    setConfig(config) { this.config = config || {}; this.last = null; if (this._hass) { this.hass = this._hass; this.update(); } }
 
     set hass(hass) {
       this._hass = hass;
       const f = feed(hass, this.config && this.config.entry_id);
       if (f !== this.feed) { this.detach(); this.feed = f; if (this.isConnected) this.attach(); }
+      // Neu zeichnen, sobald der Außenfühler einen neuen Wert hat
+      const id = sensorId(this, f.report), st = id && hass.states ? hass.states[id] : null;
+      if (st !== this.sensorState) { this.sensorState = st; if (this.isConnected) this.update(); }
     }
 
     get hass() { return this._hass; }
@@ -628,13 +631,205 @@
     getCardSize() { return this.def.size; }
     getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 6 }; }
     static getStubConfig() { return {}; }
+    static getConfigForm() { return form(); }
+  }
+
+  // ---------------------------------------------------------------- Übersicht: sieht aus wie die Karte am iPad
+
+  // Eigener Außenfühler: aus der Karte oder aus den Optionen der Integration. Nur frisch (< 3 h), sonst gilt das Modell.
+  const sensorId = (card, r) => (card.config && card.config.sensor) || (r && r.outdoor && r.outdoor.entity);
+  function outdoor(card, r) {
+    const id = sensorId(card, r), st = id && card.hass ? card.hass.states[id] : null;
+    let v = st ? parseFloat(st.state) : NaN;
+    const seen = st ? Math.max(Date.parse(st.last_reported || 0) || 0, Date.parse(st.last_updated) || 0) : 0;
+    if (isNaN(v) || Date.now() - seen > 3 * 3600 * 1000) return null;
+    const a = st.attributes || {};
+    if (a.unit_of_measurement === '°F') v = (v - 32) / 1.8;
+    return { v, name: card.config.sensor_name || (r.outdoor && r.outdoor.entity === id && r.outdoor.name) || a.friendly_name || 'Außenfühler' };
+  }
+
+  function fmText(c) {
+    const t = { 0: 'Klar', 1: 'Überwiegend klar', 2: 'Teilweise bewölkt', 3: 'Bedeckt', 45: 'Nebel', 48: 'Nebel mit Reif',
+      51: 'Nieselregen', 53: 'Nieselregen', 55: 'Nieselregen', 56: 'Gefrierender Niesel', 57: 'Gefrierender Niesel',
+      61: 'Leichter Regen', 63: 'Regen', 65: 'Starker Regen', 66: 'Gefrierender Regen', 67: 'Gefrierender Regen',
+      71: 'Leichter Schneefall', 73: 'Schneefall', 75: 'Starker Schneefall', 77: 'Schneegriesel', 80: 'Regenschauer',
+      81: 'Regenschauer', 82: 'Heftige Regenschauer', 85: 'Schneeschauer', 86: 'Schneeschauer', 95: 'Gewitter',
+      96: 'Gewitter mit Hagel', 99: 'Gewitter mit Hagel' };
+    return t[c] || 'Unbekannt';
+  }
+  function fmIcon(c, day) {
+    if (c === 0) return day ? 'mdi:weather-sunny' : 'mdi:weather-night';
+    if (c === 1 || c === 2) return day ? 'mdi:weather-partly-cloudy' : 'mdi:weather-night-partly-cloudy';
+    if (c === 3) return 'mdi:weather-cloudy';
+    if (c === 45 || c === 48) return 'mdi:weather-fog';
+    if (c === 66 || c === 67 || c === 56 || c === 57) return 'mdi:weather-snowy-rainy';
+    if (c >= 51 && c <= 57) return 'mdi:weather-partly-rainy';
+    if (c === 65 || c === 82) return 'mdi:weather-pouring';
+    if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return 'mdi:weather-rainy';
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'mdi:weather-snowy';
+    if (c >= 96) return 'mdi:weather-hail';
+    if (c >= 95) return 'mdi:weather-lightning-rainy';
+    return 'mdi:help-circle-outline';
+  }
+
+  const OVERVIEW = `<style>
+      :host { display: block; } * { box-sizing: border-box; }
+      /* Konzentrisch: Karte 28px, Innenabstand 12px -> innere Kacheln 16px */
+      ha-card { background: var(--ha-card-background, linear-gradient(170deg, #2B2C30, #18191C 55%, #0D0D0F)); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.10); border-radius: 28px;
+        box-shadow: var(--ha-card-box-shadow, inset 0 1px 0 rgba(255,255,255,.06), 0 14px 32px -16px rgba(255,236,214,.22)); padding: 12px; font-family: 'Instrument Sans', -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif; overflow: hidden; }
+      .mi { --mdc-icon-size: 16px; display: inline-flex; vertical-align: -2px; }
+      .top { display: flex; align-items: flex-end; justify-content: space-between; padding: 2px 10px 0; }
+      #clock { font-size: 76px; font-weight: 700; line-height: .9; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+      .when { text-align: right; padding-bottom: 6px; }
+      #date { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+      #place { font-size: 17px; color: #59B233; font-weight: 300; font-style: italic; margin-top: 4px; }
+      #status { font-size: 13px; color: rgba(255,255,255,0.55); margin-top: 4px; }
+      #status.stale { color: #fac740; }
+      .now { display: flex; align-items: center; margin-top: 12px; padding: 10px 16px; border-radius: 16px; background: rgba(255,255,255,.03);
+        border: 1px solid rgba(255,255,255,0.10); }
+      #nIcon { width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none;
+        background: rgba(89,178,51,.12); color: #59B233; }
+      #nIcon ha-icon { --mdc-icon-size: 40px; display: flex; }
+      .nm { flex: 1; margin-left: 12px; }
+      #nTemp { font-size: 56px; font-weight: 700; line-height: 1; letter-spacing: -0.04em; }
+      #nText { font-size: 19px; color: rgba(255,255,255,.65); margin-top: 4px; }
+      #nSrc { font-size: 14px; color: #59B233; margin-top: 2px; }
+      .facts { display: flex; flex-wrap: wrap; width: 360px; }
+      .f { width: 50%; padding: 4px 0 4px 14px; border-left: 1px solid rgba(255,255,255,.08); }
+      .f .k { font-size: 11.5px; font-weight: 700; color: rgba(255,255,255,0.55); text-transform: uppercase; letter-spacing: .08em; }
+      .f .v { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+      .f .v small { font-size: 15px; color: rgba(255,255,255,0.55); font-weight: 400; }
+      .days { display: flex; margin-top: 12px; }
+      .d { flex: 1; margin-left: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,0.10); }
+      .d:first-child { margin-left: 0; }
+      .d .n { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+      .d .n span { font-size: 15px; color: rgba(255,255,255,0.55); font-weight: 400; margin-left: 6px; }
+      .d .row { display: flex; align-items: center; margin-top: 6px; }
+      .d .i { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none;
+        background: rgba(89,178,51,.12); color: #59B233; }
+      .d .i ha-icon { --mdc-icon-size: 26px; display: flex; }
+      .d .t { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; margin-left: 12px; }
+      .d .t .min { color: rgba(255,255,255,0.55); font-weight: 400; }
+      .d .x { font-size: 16px; color: rgba(255,255,255,0.55); margin-top: 4px; }
+      .d .l { font-size: 15px; margin-top: 3px; color: rgba(255,255,255,.65); }
+      .d .l b { color: #FFFFFF; font-weight: 600; }
+      .rain .mi { color: #6FD6FF; } .sun .mi { color: #59B233; } .snow .mi { color: #cfe3ff; } .wind .mi { color: rgba(255,255,255,.55); }
+      .caution { color: #fac740; } .bad { color: #f0544f; }
+      #err { font-size: 13px; color: #f0544f; margin-top: 8px; min-height: 0; }
+      @media (max-width: 760px) {
+        #clock { font-size: 72px; } .now { flex-wrap: wrap; } .facts { width: 100%; margin-top: 10px; }
+        .f { width: 25%; } .days { flex-direction: column; } .d { margin: 10px 0 0; }
+      }
+    </style>
+    <ha-card>
+      <div class="top"><div id="clock">--:--</div>
+        <div class="when"><div id="date"></div><div id="place"></div><div id="status">Lade Wetter …</div></div></div>
+      <div class="now"><div id="nIcon"></div>
+        <div class="nm"><div id="nTemp">–</div><div id="nText"></div><div id="nSrc"></div></div>
+        <div class="facts">
+          <div class="f"><div class="k">Gefühlt</div><div class="v" id="fF">–</div></div>
+          <div class="f"><div class="k">Wind</div><div class="v" id="fW">–</div></div>
+          <div class="f"><div class="k">Luftfeuchte</div><div class="v" id="fH">–</div></div>
+          <div class="f"><div class="k">Böen</div><div class="v" id="fG">–</div></div>
+        </div></div>
+      <div class="days" id="days"></div>
+      <div id="err"></div>
+    </ha-card>`;
+  const KMH = 3.6;
+  const kmh = (v) => (v == null ? '–' : f0(v * KMH));
+  const mm = (v) => (v == null ? '–' : String(Math.round(v * 10) / 10).replace('.', ','));
+  const gust = (v) => (v == null ? '' : v * KMH >= 60 ? 'bad' : v * KMH >= 40 ? 'caution' : '');
+  const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+  const setHtml = (el, t) => { if (el.fmHtml !== t) { el.fmHtml = t; el.innerHTML = t; } };
+
+  class FmfotoOverview extends FmfotoCard {
+    constructor() {
+      super();
+      this.shadowRoot.innerHTML = OVERVIEW;
+    }
+
+    get hass() { return super.hass; }
+    set hass(hass) { super.hass = hass; }
+
+    $(id) { return this.shadowRoot.getElementById(id); }
+
+    connectedCallback() {
+      super.connectedCallback();
+      clearInterval(this.clock);
+      this.clock = setInterval(() => this.tick(), 1000);
+      this.tick();
+    }
+
+    disconnectedCallback() { clearInterval(this.clock); super.disconnectedCallback(); }
+
+    tick() {
+      const n = new Date(), p = (v) => String(v).padStart(2, '0');
+      setText(this.$('clock'), p(n.getHours()) + ':' + p(n.getMinutes()));
+      setText(this.$('date'), n.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' }));
+      const r = this.feed && this.feed.report;
+      if (!r) return;
+      const old = Date.now() / 1000 - r.fetched > 45 * 60, el = this.$('status');
+      setText(el, 'Stand ' + time(r.fetched, r.tz) + (old ? ' · offline' : '') + ' · Open-Meteo');
+      el.className = old ? 'stale' : '';
+    }
+
+    update() {
+      const f = this.feed, r = f && f.report;
+      if (!f) return;
+      setText(this.$('err'), !r && f.error ? f.error : '');
+      if (!r) return;
+      const c = r.current, own = outdoor(this, r);
+      setText(this.$('place'), this.config.name || r.name);
+      setHtml(this.$('nIcon'), icon(fmIcon(c.code, c.day)));
+      setText(this.$('nTemp'), deg(own ? own.v : c.temp));
+      setText(this.$('nSrc'), own ? own.name + ' · Modell ' + deg(c.temp) : '');
+      setText(this.$('nText'), fmText(c.code) + (c.mm > 0 ? ' · ' + mm(c.mm) + ' mm' : ''));
+      setText(this.$('fF'), deg(c.feels));
+      setHtml(this.$('fH'), f0(c.hum) + '<small> %</small>');
+      setHtml(this.$('fW'), kmh(c.wind) + '<small> km/h ' + compass(c.dir) + '</small>');
+      setHtml(this.$('fG'), kmh(c.gust) + '<small> km/h</small>');
+      this.$('fG').className = 'v ' + gust(c.gust);
+      const now = Date.now() / 1000, today = date(now, r.tz), tomorrow = date(now + 86400, r.tz), mi = (n) => icon(n, null, 'mi');
+      const days = r.days.filter((d) => date(d.t, r.tz) === today || d.t > now).slice(0, 3);
+      setHtml(this.$('days'), days.map((d) => {
+        const key = date(d.t, r.tz), long = fmt(r.tz, 'wl', { weekday: 'long' }).format(d.t * 1000);
+        const short = wday(d.t, r.tz) + ' ' + fmt(r.tz, 'dm', { day: 'numeric', month: 'numeric' }).format(d.t * 1000);
+        const verdict = d.line && (/oder/.test(d.line.verdict) ? 'Grenze in Ortshöhe' : d.line.verdict.split(',')[0]);
+        return '<div class="d"><div class="n">' + (key === today ? 'Heute' : key === tomorrow ? 'Morgen' : long) + '<span>' + short + '</span></div>' +
+          '<div class="row"><div class="i">' + icon(fmIcon(d.code, true)) + '</div><div class="t">' + deg(d.high) + ' <span class="min">' + deg(d.low) + '</span></div></div>' +
+          '<div class="x">' + fmText(d.code) + '</div><div class="l rain">' + mi('mdi:water') + ' <b>' + pct(d.pp) + '</b> · ' + mm(d.mm) + ' mm' +
+          (d.snow > 0 ? ' · ' + mi('mdi:snowflake') + ' ' + mm(d.snow) + ' cm' : '') + '</div><div class="l wind ' + gust(d.gust) + '">' + mi('mdi:weather-windy') +
+          ' Böen bis <b>' + kmh(d.gust) + '</b> km/h</div><div class="l sun">' + mi('mdi:weather-sunset-up') + ' ' + time(d.sunrise, r.tz) + ' – ' + time(d.sunset, r.tz) + '</div>' +
+          (d.line ? '<div class="l snow">' + mi('mdi:image-filter-hdr') + ' <b>' + d.line.range.replace(/\./g, '') + '</b> · ' + verdict + '</div>' : '') + '</div>';
+      }).join(''));
+      this.tick();
+    }
+
+    getCardSize() { return 8; }
+    getGridOptions() { return { columns: 'full', rows: 'auto' }; }
+    static getConfigForm() { return form(['name', 'sensor', 'sensor_name']); }
+  }
+
+  // Einstellungen im Karten-Editor von HA
+  const FIELDS = {
+    entry_id: ['Ort', { config_entry: { integration: 'fmfoto_weather' } }], name: ['Ortsname in der Karte', { text: {} }],
+    sensor: ['Anderer Außenfühler', { entity: { domain: 'sensor' } }], sensor_name: ['Name des Fühlers', { text: {} }],
+  };
+  function form(extra) {
+    return {
+      schema: ['entry_id'].concat(extra || []).map((name) => ({ name, selector: FIELDS[name][1] })),
+      computeLabel: (s) => FIELDS[s.name][0],
+    };
   }
 
   window.customCards = window.customCards || [];
+  customElements.define('fmfoto-wetter-uebersicht', FmfotoOverview);
+  window.customCards.push({ type: 'fmfoto-wetter-uebersicht', name: 'FMFOTO Wetter: Übersicht', description: 'Uhr, Wetter jetzt und 3 Tage', preview: false });
   Object.keys(CARDS).forEach((key) => {
     const type = 'fmfoto-wetter-' + key;
     customElements.define(type, class extends FmfotoCard {
       get key() { return key; }
+      static getConfigForm() { return form(key === 'jetzt' ? ['sensor', 'sensor_name'] : []); }
       get def() { return CARDS[key]; }
     });
     window.customCards.push({ type, name: 'FMFOTO Wetter: ' + CARDS[key].name, description: 'Karte aus der App FMFOTO Weather', preview: false });
