@@ -1,0 +1,8 @@
+.claude/
+CLAUDE.md
+tests/fixtures/
+__pycache__/
+.DS_Store
+*.pyc
+.pytest_cache/
+tests/live/

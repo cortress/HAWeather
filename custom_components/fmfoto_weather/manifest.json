@@ -1,0 +1,19 @@
+{
+  "domain": "fmfoto_weather",
+  "name": "FMFOTO Weather",
+  "codeowners": [
+    "@cortress"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/cortress/HAWeather",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/cortress/HAWeather/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

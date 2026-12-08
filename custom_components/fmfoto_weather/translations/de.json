@@ -1,0 +1,12 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "FMFOTO Weather",
+        "description": "Für welchen Ort soll das Wetter gelten?",
+        "data": { "name": "Name", "location": "Ort" }
+      }
+    },
+    "abort": { "already_configured": "Dieser Ort ist schon eingerichtet." }
+  }
+}
