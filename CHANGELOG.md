@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.1 – 2026-12-09
+
+- Übersichtskarte auf niedrigen Bildschirmen (iPad quer) kompakter
+
 ## 0.2.0 – 2026-12-08
 
 - Neue Karte „Übersicht“: Uhr, Wetter jetzt und 3 Tage

@@ -716,6 +716,12 @@
       .rain .mi { color: #6FD6FF; } .sun .mi { color: #59B233; } .snow .mi { color: #cfe3ff; } .wind .mi { color: rgba(255,255,255,.55); }
       .caution { color: #fac740; } .bad { color: #f0544f; }
       #err { font-size: 13px; color: #f0544f; margin-top: 8px; min-height: 0; }
+      #err:empty { display: none; }
+      /* iPad quer: alles ohne Scrollen auf den Schirm */
+      @media (min-width: 761px) and (max-height: 820px) {
+        #clock { font-size: 68px; } .now { margin-top: 8px; padding: 6px 16px; } .f { padding: 1px 0 1px 14px; } .days { margin-top: 8px; }
+        .d { margin-left: 8px; padding: 8px 14px 9px; } .d .row { margin-top: 3px; } .d .x { margin-top: 2px; } .d .l { margin-top: 1px; }
+      }
       @media (max-width: 760px) {
         #clock { font-size: 72px; } .now { flex-wrap: wrap; } .facts { width: 100%; margin-top: 10px; }
         .f { width: 25%; } .days { flex-direction: column; } .d { margin: 10px 0 0; }
